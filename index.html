@@ -1,2 +1,674 @@
 # oceanwave
 海の波
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>オーシャンウェイブシミュレーション</title>
+  <style>
+    :root{
+      --bg0:#070b10;
+      --bg1:#0b1320;
+      --panel:rgba(12,18,26,.78);
+      --panel2:rgba(12,18,26,.55);
+      --line:rgba(255,255,255,.08);
+      --text:rgba(255,255,255,.86);
+      --muted:rgba(255,255,255,.55);
+      --accent:#7bd6ff;
+      --shadow: 0 18px 55px rgba(0,0,0,.55);
+      --radius: 14px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+    }
+
+    html,body{height:100%; margin:0; background: radial-gradient(1100px 800px at 60% 10%, #122a45 0%, var(--bg0) 55%, #04060a 100%); overflow:hidden; font-family:var(--sans); color:var(--text);}
+    #app{position:fixed; inset:0; display:block;}
+    canvas{display:block; width:100%; height:100%;}
+
+    /* Calm UI panel */
+    .hud{
+      position:fixed;
+      top:14px; left:14px;
+      width:min(360px, calc(100vw - 28px));
+      background: linear-gradient(180deg, var(--panel) 0%, rgba(10,14,20,.65) 100%);
+      border:1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      padding:14px 14px 12px;
+      user-select:none;
+    }
+    .titleRow{display:flex; align-items:center; gap:10px; margin-bottom:10px;}
+    .badge{
+      width:34px; height:34px; border-radius:10px;
+      background: radial-gradient(circle at 30% 30%, rgba(123,214,255,.35) 0%, rgba(123,214,255,.08) 42%, rgba(255,255,255,.03) 100%);
+      border:1px solid rgba(123,214,255,.2);
+      display:grid; place-items:center;
+    }
+    .badge svg{opacity:.9}
+    .ttl{line-height:1.05}
+    .ttl h1{font-size:14px; margin:0; letter-spacing:.04em;}
+    .ttl p{margin:4px 0 0; font-size:12px; color:var(--muted)}
+    .divider{height:1px; background:var(--line); margin:10px 0 12px}
+
+    .control{display:grid; grid-template-columns: 1fr auto; gap:10px; align-items:center; margin:10px 0;}
+    .label{font-size:12px; color:rgba(255,255,255,.8); letter-spacing:.02em}
+    .value{font-size:12px; color:rgba(255,255,255,.65); font-family:var(--mono)}
+    input[type="range"]{
+      -webkit-appearance:none; appearance:none;
+      width:100%;
+      height: 30px;
+      background: transparent;
+      margin:0;
+      grid-column: 1 / -1;
+    }
+    input[type="range"]::-webkit-slider-runnable-track{
+      height:6px;
+      background: linear-gradient(90deg, rgba(123,214,255,.0) 0%, rgba(123,214,255,.12) 35%, rgba(123,214,255,.22) 100%);
+      border:1px solid rgba(255,255,255,.10);
+      border-radius:10px;
+    }
+    input[type="range"]::-webkit-slider-thumb{
+      -webkit-appearance:none; appearance:none;
+      width:18px; height:18px; border-radius:50%;
+      background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.95) 0%, rgba(123,214,255,.75) 55%, rgba(45,115,150,.9) 100%);
+      border:1px solid rgba(255,255,255,.35);
+      margin-top:-6px;
+      box-shadow: 0 8px 18px rgba(0,0,0,.45);
+    }
+    input[type="range"]::-moz-range-track{
+      height:6px;
+      background: linear-gradient(90deg, rgba(123,214,255,.0) 0%, rgba(123,214,255,.12) 35%, rgba(123,214,255,.22) 100%);
+      border:1px solid rgba(255,255,255,.10);
+      border-radius:10px;
+    }
+    input[type="range"]::-moz-range-thumb{
+      width:18px; height:18px; border-radius:50%;
+      background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.95) 0%, rgba(123,214,255,.75) 55%, rgba(45,115,150,.9) 100%);
+      border:1px solid rgba(255,255,255,.35);
+      box-shadow: 0 8px 18px rgba(0,0,0,.45);
+    }
+
+    .row2{display:flex; gap:10px; align-items:center; justify-content:space-between; margin-top:10px}
+    .btn{
+      display:inline-flex; align-items:center; gap:8px;
+      padding:9px 10px;
+      border-radius: 12px;
+      background: linear-gradient(180deg, rgba(255,255,255,.08) 0%, rgba(255,255,255,.04) 100%);
+      border: 1px solid rgba(255,255,255,.10);
+      color: rgba(255,255,255,.8);
+      font-size:12px;
+      cursor:pointer;
+      transition: transform .08s ease, background .18s ease;
+    }
+    .btn:hover{background: linear-gradient(180deg, rgba(255,255,255,.10) 0%, rgba(255,255,255,.05) 100%);}
+    .btn:active{transform: translateY(1px);}
+    .note{
+      position:fixed;
+      right:14px; bottom:14px;
+      width:min(460px, calc(100vw - 28px));
+      padding:12px 14px;
+      border-radius: var(--radius);
+      border:1px solid rgba(255,255,255,.08);
+      background: linear-gradient(180deg, rgba(12,18,26,.55) 0%, rgba(10,14,20,.35) 100%);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      box-shadow: 0 18px 55px rgba(0,0,0,.45);
+      color: rgba(255,255,255,.62);
+      font-size:12px;
+      line-height:1.5;
+    }
+    .note strong{color: rgba(255,255,255,.82); font-weight:600}
+    .warn{
+      display:none;
+      position:fixed; inset:0;
+      background: radial-gradient(900px 700px at 50% 30%, rgba(20,40,60,.55) 0%, rgba(5,7,10,.85) 60%, rgba(0,0,0,.92) 100%);
+      color:rgba(255,255,255,.86);
+      padding:24px;
+      font-size:14px;
+      line-height:1.7;
+    }
+    .warn .card{
+      max-width:720px;
+      margin:10vh auto 0;
+      padding:18px 18px 16px;
+      border-radius: 16px;
+      border:1px solid rgba(255,255,255,.10);
+      background: rgba(12,18,26,.72);
+      box-shadow: var(--shadow);
+    }
+    .warn code{font-family:var(--mono); color:rgba(123,214,255,.9)}
+  </style>
+</head>
+
+<body>
+  <div id="app"></div>
+
+  <div class="hud" aria-label="controls">
+    <div class="titleRow">
+      <div class="badge" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+          <path d="M3 15c2.5-2 4.5-2 7 0s4.5 2 7 0 4.5-2 7 0" stroke="rgba(123,214,255,.9)" stroke-width="1.8" stroke-linecap="round"/>
+          <path d="M3 10c2.5-2 4.5-2 7 0s4.5 2 7 0 4.5-2 7 0" stroke="rgba(255,255,255,.55)" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="ttl">
+        <h1>オーシャンウェイブシミュレーション</h1>
+        <p>風・波・光を調整して、リアルな海面を作る</p>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="control">
+      <div class="label">風速</div>
+      <div class="value" id="windVal">8.0 m/s</div>
+      <input id="wind" type="range" min="0" max="22" step="0.1" value="8" />
+    </div>
+
+    <div class="control">
+      <div class="label">波の高さ</div>
+      <div class="value" id="waveVal">1.20</div>
+      <input id="height" type="range" min="0" max="3.0" step="0.01" value="1.2" />
+    </div>
+
+    <div class="control">
+      <div class="label">光の強さ</div>
+      <div class="value" id="lightVal">1.20</div>
+      <input id="light" type="range" min="0.2" max="2.5" step="0.01" value="1.2" />
+    </div>
+
+    <div class="control">
+      <div class="label">日光の角度</div>
+      <div class="value" id="sunVal">35°</div>
+      <input id="sun" type="range" min="5" max="80" step="1" value="35" />
+    </div>
+
+    <div class="row2">
+      <button class="btn" id="calmBtn" title="穏やかな海へ">
+        <span>🌙</span><span>穏やか</span>
+      </button>
+      <button class="btn" id="stormBtn" title="荒れた海へ">
+        <span>🌬️</span><span>荒れ</span>
+      </button>
+      <button class="btn" id="resetBtn" title="初期状態へ">
+        <span>↺</span><span>リセット</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="note">
+    <strong>操作:</strong> マウス/指でドラッグ＝視点回転、ホイール/ピンチ＝ズーム。<br>
+    <strong>ヒント:</strong> 風速を上げるほど「うねりの流れ」が速くなり、波高を上げるほど白波(スペキュラ)が強く出ます。
+  </div>
+
+  <div class="warn" id="warn">
+    <div class="card">
+      <h2 style="margin:0 0 8px; font-size:16px;">WebGL が利用できません</h2>
+      <p style="margin:0 0 10px; color:rgba(255,255,255,.70);">
+        お使いの環境で WebGL が無効な可能性があります。ブラウザ設定でハードウェアアクセラレーションを有効にするか、
+        別のブラウザでお試しください。
+      </p>
+      <p style="margin:0; color:rgba(255,255,255,.62);">
+        参考: Chrome の場合 <code>設定 → システム → ハードウェア アクセラレーション</code>
+      </p>
+    </div>
+  </div>
+
+  <!-- Three.js (CDN) -->
+  <script type="module">
+    import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js";
+    import { OrbitControls } from "https://cdn.jsdelivr.net/npm/three@0.161.0/examples/jsm/controls/OrbitControls.js";
+
+    // ---------- WebGL support check ----------
+    function webglAvailable(){
+      try{
+        const c = document.createElement("canvas");
+        return !!(window.WebGLRenderingContext && (c.getContext("webgl2") || c.getContext("webgl") || c.getContext("experimental-webgl")));
+      }catch(e){ return false; }
+    }
+    if(!webglAvailable()){
+      document.getElementById("warn").style.display = "block";
+      throw new Error("WebGL not available");
+    }
+
+    // ---------- Scene ----------
+    const app = document.getElementById("app");
+    const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    app.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x05080d, 0.012);
+
+    const camera = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.1, 2000);
+    camera.position.set(0, 16, 42);
+
+    // Subtle sky gradient using a big sphere
+    const skyGeo = new THREE.SphereGeometry(900, 48, 24);
+    const skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      uniforms: {
+        top: { value: new THREE.Color(0x0f2b47) },
+        bottom: { value: new THREE.Color(0x03060a) },
+        offset: { value: 20.0 },
+        exponent: { value: 0.55 }
+      },
+      vertexShader: `
+        varying vec3 vWorldPosition;
+        void main(){
+          vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+          vWorldPosition = worldPosition.xyz;
+          gl_Position = projectionMatrix * viewMatrix * worldPosition;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 top;
+        uniform vec3 bottom;
+        uniform float offset;
+        uniform float exponent;
+        varying vec3 vWorldPosition;
+        void main(){
+          float h = normalize(vWorldPosition + vec3(0.0, offset, 0.0)).y;
+          float t = pow(max(h, 0.0), exponent);
+          gl_FragColor = vec4(mix(bottom, top, t), 1.0);
+        }
+      `
+    });
+    const sky = new THREE.Mesh(skyGeo, skyMat);
+    scene.add(sky);
+
+    // ---------- Lights ----------
+    const ambient = new THREE.AmbientLight(0xbfd6ff, 0.28);
+    scene.add(ambient);
+
+    const sun = new THREE.DirectionalLight(0xffffff, 1.2);
+    sun.castShadow = false;
+    scene.add(sun);
+
+    // faint rim light
+    const rim = new THREE.DirectionalLight(0x8fb7ff, 0.15);
+    rim.position.set(-0.5, 0.8, -0.2);
+    scene.add(rim);
+
+    // ---------- Ocean material (Gerstner waves + physically-based shading) ----------
+    const oceanSize = 550;
+    const oceanSeg = 420; // heavy but realistic. Adjust lower if needed.
+    const oceanGeo = new THREE.PlaneGeometry(oceanSize, oceanSize, oceanSeg, oceanSeg);
+    oceanGeo.rotateX(-Math.PI/2);
+
+    const uniforms = {
+      uTime: { value: 0 },
+      uCameraPos: { value: new THREE.Vector3() },
+
+      // "Wind speed" controls wave frequency/speed in shader
+      uWind: { value: 8.0 },
+      // "Wave height" overall amplitude multiplier
+      uWaveHeight: { value: 1.2 },
+
+      // light controls
+      uLightDir: { value: new THREE.Vector3(0.4, 0.85, 0.35).normalize() },
+      uLightIntensity: { value: 1.2 },
+
+      // water colors
+      uDeepColor: { value: new THREE.Color(0x041a2c) },
+      uShallowColor: { value: new THREE.Color(0x0b5b7a) },
+      uHorizonColor: { value: new THREE.Color(0x0b2d40) },
+
+      // shading
+      uRoughness: { value: 0.07 },
+      uF0: { value: 0.02 },
+      uFoamStrength: { value: 0.65 },
+      uFoamThreshold: { value: 0.62 }
+    };
+
+    const oceanMat = new THREE.ShaderMaterial({
+      transparent: false,
+      uniforms,
+      vertexShader: `
+        precision highp float;
+
+        uniform float uTime;
+        uniform float uWind;
+        uniform float uWaveHeight;
+
+        varying vec3 vWorldPos;
+        varying vec3 vNormal;
+        varying float vCrest; // crest factor for foam
+
+        // 2D rotation
+        mat2 rot(float a){
+          float s = sin(a), c = cos(a);
+          return mat2(c,-s,s,c);
+        }
+
+        // Gerstner wave: returns displacement, also provides contribution to normal
+        void gerstner(
+          in vec2 xz,
+          in vec2 dir,
+          in float steepness,
+          in float wavelength,
+          in float speed,
+          in float amp,
+          inout vec3 disp,
+          inout vec3 dX,
+          inout vec3 dZ
+        ){
+          float k = 2.0 * 3.14159265 / wavelength;
+          float c = speed;
+          float f = k * (dot(dir, xz) - c * uTime);
+          float a = amp;
+
+          float cosf = cos(f);
+          float sinf = sin(f);
+
+          disp.x += dir.x * (steepness * a) * cosf;
+          disp.z += dir.y * (steepness * a) * cosf;
+          disp.y += a * sinf;
+
+          // Partial derivatives for normal
+          // d/dx and d/dz of the displaced surface
+          dX += vec3(
+            1.0 - dir.x * dir.x * steepness * a * k * sinf,
+            dir.x * a * k * cosf,
+            -dir.x * dir.y * steepness * a * k * sinf
+          );
+          dZ += vec3(
+            -dir.x * dir.y * steepness * a * k * sinf,
+            dir.y * a * k * cosf,
+            1.0 - dir.y * dir.y * steepness * a * k * sinf
+          );
+        }
+
+        void main(){
+          vec3 pos = position;
+          vec2 xz = pos.xz;
+
+          // Wind affects speed and wavelength a bit
+          float wind = clamp(uWind, 0.0, 22.0);
+          float w = wind / 22.0;
+
+          // base directions (slightly rotated over time for natural variation)
+          float drift = 0.15 * sin(uTime * 0.07);
+          vec2 d1 = normalize(rot(0.10 + drift) * vec2(1.0, 0.35));
+          vec2 d2 = normalize(rot(-0.55 + 0.5*drift) * vec2(0.9, 0.1));
+          vec2 d3 = normalize(rot(1.05 - 0.3*drift) * vec2(0.2, 1.0));
+          vec2 d4 = normalize(rot(-1.35 + 0.25*drift) * vec2(-0.1, 1.0));
+
+          // amplitudes scale with uWaveHeight (user), but also with wind
+          float H = uWaveHeight;
+          float A1 = (0.55 + 0.85*w) * H;
+          float A2 = (0.30 + 0.55*w) * H;
+          float A3 = (0.20 + 0.35*w) * H;
+          float A4 = (0.12 + 0.28*w) * H;
+
+          // wavelengths shorten slightly with wind (choppier), but keep a swell component
+          float L1 = mix(26.0, 16.0, w);
+          float L2 = mix(14.0, 9.0, w);
+          float L3 = mix(8.0, 5.5, w);
+          float L4 = mix(5.0, 3.8, w);
+
+          // speeds increase with wind
+          float S1 = mix(5.0, 9.0, w);
+          float S2 = mix(7.0, 12.0, w);
+          float S3 = mix(9.0, 16.0, w);
+          float S4 = mix(11.0, 19.0, w);
+
+          // steepness (choppiness)
+          float Q1 = mix(0.55, 0.85, w);
+          float Q2 = mix(0.45, 0.75, w);
+          float Q3 = mix(0.35, 0.65, w);
+          float Q4 = mix(0.30, 0.60, w);
+
+          vec3 disp = vec3(0.0);
+          vec3 dX = vec3(1.0, 0.0, 0.0);
+          vec3 dZ = vec3(0.0, 0.0, 1.0);
+
+          // Add several gerstner waves
+          gerstner(xz, d1, Q1, L1, S1, A1, disp, dX, dZ);
+          gerstner(xz, d2, Q2, L2, S2, A2, disp, dX, dZ);
+          gerstner(xz, d3, Q3, L3, S3, A3, disp, dX, dZ);
+          gerstner(xz, d4, Q4, L4, S4, A4, disp, dX, dZ);
+
+          pos += disp;
+
+          // normal from partial derivatives
+          vec3 n = normalize(cross(dZ, dX));
+
+          // crest factor (foam hint): high curvature / steepness correlates with |disp.y|
+          float crest = clamp(abs(disp.y) / max(0.001, (A1 + A2 + A3 + A4)), 0.0, 1.0);
+
+          vWorldPos = (modelMatrix * vec4(pos, 1.0)).xyz;
+          vNormal = normalize(mat3(modelMatrix) * n);
+          vCrest = crest;
+
+          gl_Position = projectionMatrix * viewMatrix * vec4(vWorldPos, 1.0);
+        }
+      `,
+      fragmentShader: `
+        precision highp float;
+
+        uniform vec3 uCameraPos;
+        uniform vec3 uLightDir;
+        uniform float uLightIntensity;
+
+        uniform vec3 uDeepColor;
+        uniform vec3 uShallowColor;
+        uniform vec3 uHorizonColor;
+
+        uniform float uRoughness;
+        uniform float uF0;
+        uniform float uFoamStrength;
+        uniform float uFoamThreshold;
+
+        varying vec3 vWorldPos;
+        varying vec3 vNormal;
+        varying float vCrest;
+
+        // Fresnel-Schlick
+        vec3 fresnelSchlick(float cosTheta, vec3 F0){
+          return F0 + (1.0 - F0) * pow(1.0 - cosTheta, 5.0);
+        }
+
+        // GGX normal distribution
+        float D_GGX(float NoH, float a){
+          float a2 = a*a;
+          float denom = (NoH*NoH)*(a2 - 1.0) + 1.0;
+          return a2 / (3.14159265 * denom * denom);
+        }
+
+        // Smith geometry (Schlick-GGX)
+        float G_SchlickGGX(float NoV, float k){
+          return NoV / (NoV * (1.0 - k) + k);
+        }
+        float G_Smith(float NoV, float NoL, float k){
+          return G_SchlickGGX(NoV, k) * G_SchlickGGX(NoL, k);
+        }
+
+        // Simple atmospheric/horizon blend
+        float horizonFactor(vec3 V){
+          float t = clamp((1.0 - V.y) * 1.15, 0.0, 1.0);
+          return t;
+        }
+
+        void main(){
+          vec3 N = normalize(vNormal);
+          vec3 V = normalize(uCameraPos - vWorldPos);
+          vec3 L = normalize(uLightDir);
+          vec3 H = normalize(V + L);
+
+          float NoV = clamp(dot(N, V), 0.0, 1.0);
+          float NoL = clamp(dot(N, L), 0.0, 1.0);
+          float NoH = clamp(dot(N, H), 0.0, 1.0);
+          float VoH = clamp(dot(V, H), 0.0, 1.0);
+
+          // Base water color: deeper when looking straight down; shallower near grazing angles
+          float depthMix = pow(1.0 - NoV, 1.6);
+          vec3 baseCol = mix(uDeepColor, uShallowColor, depthMix);
+
+          // Specular microfacet
+          float rough = clamp(uRoughness, 0.03, 0.35);
+          float a = rough * rough;
+          float k = (rough + 1.0);
+          k = (k*k) / 8.0;
+
+          vec3 F0 = vec3(uF0);
+          vec3  F = fresnelSchlick(VoH, F0);
+          float D = D_GGX(NoH, a);
+          float G = G_Smith(NoV, NoL, k);
+
+          vec3 spec = (D * G * F) / max(0.001, (4.0 * NoV * NoL));
+
+          // Diffuse term is tiny for water, but keep a touch to avoid "plastic"
+          vec3 diff = baseCol * (0.06 + 0.04*(1.0 - rough));
+
+          // Sun intensity
+          vec3 lightCol = vec3(1.0) * uLightIntensity;
+          vec3 color = (diff + spec) * lightCol * NoL;
+
+          // Foam: crests + grazing angles => more visible
+          float foam = smoothstep(uFoamThreshold, 1.0, vCrest) * (0.5 + 0.5*(1.0 - NoV));
+          foam = clamp(foam * uFoamStrength, 0.0, 1.0);
+          color = mix(color, vec3(0.96, 0.98, 1.0), foam);
+
+          // Horizon haze/blend
+          float h = horizonFactor(V);
+          color = mix(color, uHorizonColor, h * 0.55);
+
+          // Subtle vignette by view angle
+          float vign = smoothstep(0.0, 1.0, NoV);
+          color *= mix(0.90, 1.0, vign);
+
+          // Tone-friendly clamp
+          color = max(color, vec3(0.0));
+          gl_FragColor = vec4(color, 1.0);
+        }
+      `
+    });
+
+    const ocean = new THREE.Mesh(oceanGeo, oceanMat);
+    ocean.position.y = 0;
+    scene.add(ocean);
+
+    // ---------- Controls ----------
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.enablePan = false;
+    controls.minDistance = 18;
+    controls.maxDistance = 85;
+    controls.maxPolarAngle = Math.PI * 0.48; // keep above horizon a bit
+    controls.target.set(0, 2.0, 0);
+
+    // ---------- UI wiring ----------
+    const elWind   = document.getElementById("wind");
+    const elHeight = document.getElementById("height");
+    const elLight  = document.getElementById("light");
+    const elSun    = document.getElementById("sun");
+
+    const windVal  = document.getElementById("windVal");
+    const waveVal  = document.getElementById("waveVal");
+    const lightVal = document.getElementById("lightVal");
+    const sunVal   = document.getElementById("sunVal");
+
+    const state = {
+      wind: 8.0,
+      height: 1.2,
+      light: 1.2,
+      sunDeg: 35
+    };
+
+    function syncUI(){
+      windVal.textContent  = `${state.wind.toFixed(1)} m/s`;
+      waveVal.textContent  = `${state.height.toFixed(2)}`;
+      lightVal.textContent = `${state.light.toFixed(2)}`;
+      sunVal.textContent   = `${state.sunDeg|0}°`;
+
+      uniforms.uWind.value = state.wind;
+      uniforms.uWaveHeight.value = state.height;
+      uniforms.uLightIntensity.value = state.light;
+
+      // Sun direction from elevation angle (deg) + fixed azimuth
+      const elev = THREE.MathUtils.degToRad(state.sunDeg);
+      const azim = THREE.MathUtils.degToRad(35); // constant azimuth for calm look
+      const x = Math.cos(elev) * Math.cos(azim);
+      const y = Math.sin(elev);
+      const z = Math.cos(elev) * Math.sin(azim);
+      uniforms.uLightDir.value.set(x,y,z).normalize();
+      sun.position.copy(uniforms.uLightDir.value).multiplyScalar(80);
+    }
+
+    function applyPreset(p){
+      // Smoothly tween (no external libs) using a short easing
+      const start = {...state};
+      const end = {...p};
+      const t0 = performance.now();
+      const dur = 420;
+
+      function easeInOut(t){ return t<.5 ? 2*t*t : 1 - Math.pow(-2*t+2,2)/2; }
+
+      function tick(){
+        const t = Math.min(1, (performance.now()-t0)/dur);
+        const e = easeInOut(t);
+
+        state.wind   = start.wind   + (end.wind   - start.wind)   * e;
+        state.height = start.height + (end.height - start.height) * e;
+        state.light  = start.light  + (end.light  - start.light)  * e;
+        state.sunDeg = start.sunDeg + (end.sunDeg - start.sunDeg) * e;
+
+        elWind.value = state.wind;
+        elHeight.value = state.height;
+        elLight.value = state.light;
+        elSun.value = state.sunDeg;
+
+        syncUI();
+        if(t < 1) requestAnimationFrame(tick);
+      }
+      tick();
+    }
+
+    elWind.addEventListener("input", () => { state.wind = parseFloat(elWind.value); syncUI(); });
+    elHeight.addEventListener("input", () => { state.height = parseFloat(elHeight.value); syncUI(); });
+    elLight.addEventListener("input", () => { state.light = parseFloat(elLight.value); syncUI(); });
+    elSun.addEventListener("input", () => { state.sunDeg = parseFloat(elSun.value); syncUI(); });
+
+    document.getElementById("calmBtn").addEventListener("click", () => {
+      applyPreset({ wind: 4.5, height: 0.75, light: 1.05, sunDeg: 22 });
+    });
+    document.getElementById("stormBtn").addEventListener("click", () => {
+      applyPreset({ wind: 17.5, height: 2.35, light: 1.35, sunDeg: 48 });
+    });
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      applyPreset({ wind: 8.0, height: 1.2, light: 1.2, sunDeg: 35 });
+    });
+
+    syncUI();
+
+    // ---------- Render loop ----------
+    const clock = new THREE.Clock();
+
+    function animate(){
+      requestAnimationFrame(animate);
+      uniforms.uTime.value = clock.getElapsedTime();
+      uniforms.uCameraPos.value.copy(camera.position);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    // ---------- Resize ----------
+    addEventListener("resize", () => {
+      camera.aspect = innerWidth/innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    });
+  </script>
+</body>
+</html>
